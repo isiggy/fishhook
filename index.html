@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fishhook: reaction mechanisms</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
+<meta name="description" content="Draw reaction schemes, curly-arrow mechanisms and catalytic cycles on a phone, in CRP template format.">
+<meta name="theme-color" content="#12705A">
+<meta name="color-scheme" content="light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fishhook">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg id="paper" role="application" aria-label="Drawing area" font-family="Arial, Arimo, 'Liberation Sans', Helvetica, sans-serif">
+  <defs id="defs"></defs>
+  <g id="world"><g id="grid"></g><g id="under"></g><g id="ink"></g><g id="over"></g></g>
+</svg>
+<div id="loupe" hidden><svg font-family="Arial, Arimo, 'Liberation Sans', Helvetica, sans-serif"><use href="#under"/><use href="#ink"/><use href="#over"/></svg></div>
+<header id="bar">
+  <button id="b-menu" aria-label="Drawings and settings"></button>
+  <button id="b-name" aria-label="Rename drawing"></button>
+  <span class="grow"></span>
+  <button id="b-undo" aria-label="Undo"></button>
+  <button id="b-redo" aria-label="Redo"></button>
+  <button id="b-share" aria-label="Export"></button>
+</header>
+<div id="float"><button id="b-grid" aria-label="Snap to grid"></button><button id="b-fit" aria-label="Fit drawing to screen"></button></div>
+<p id="hint" role="status" aria-live="polite"></p>
+<div id="dock">
+  <div id="strip" role="toolbar" aria-label="Options"></div>
+  <nav id="tools" aria-label="Tools"></nav>
+</div>
+<div id="veil" hidden></div>
+<section id="sheet" role="dialog" aria-modal="true" hidden></section>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>Fishhook needs JavaScript to draw.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
