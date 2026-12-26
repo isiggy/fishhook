@@ -3,14 +3,14 @@ import { newDoc, addAtom, addBond, addArrow, addBracket, addCycle, addText, L } 
 import { P, polar } from './geom.js';
 import { buildScene, slotPoint } from './scene.js';
 import { autoArrow, facePair } from './push.js';
-import { CRP } from './crp.js';
+import { TEMPLATE } from './template.js';
 
 const lp = (...a) => a.map(x => ({ k: 'lp', a: x }));
 const lps = n => Array.from({ length: n }, () => ({ k: 'lp', a: null }));
 export const push = (d, from, to, e = 2) => { if (from.t === 'atom' && e === 2) facePair(d, from.id, to.t === 'atom' ? d.atoms[to.id] : d.atoms[from.id]); return addArrow(d, autoArrow(d, buildScene(d), from, to, e)); };
 /** Centre a one-label species on a point. */
 export function seat(d, id, p) { const b = buildScene(d).labels[id].box; d.atoms[id].x += p.x - (b.x0 + b.x1) / 2; d.atoms[id].y += p.y - (b.y0 + b.y1) / 2; }
-const rxn = (d, x, y, o = {}) => addArrow(d, { k: 'rxn', t: 'fwd', x, y, len: CRP.arrow.len, ang: 0, above: '', below: '', ...o });
+const rxn = (d, x, y, o = {}) => addArrow(d, { k: 'rxn', t: 'fwd', x, y, len: TEMPLATE.arrow.len, ang: 0, above: '', below: '', ...o });
 const fan = (d, id, list) => list.forEach(([a, s]) => { const c = d.atoms[id], p = polar(P(c.x, c.y), a, L); addBond(d, id, addAtom(d, p.x, p.y, 'H'), 1, s); });
 
 export function sn2() {

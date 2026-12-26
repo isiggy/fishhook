@@ -1,12 +1,12 @@
 // Turns a document into geometry (where every label, dot and curve sits) and a flat list of
 // drawing primitives. The canvas, SVG, PNG and CDXML writers all read the same result.
-import { CRP } from './crp.js';
+import { TEMPLATE } from './template.js';
 import { textWidth } from './metrics.js';
 import { labelRuns, captionRuns, markup, valences, roman } from './chem.js';
 import { adjacency, hCount, rings, L, component } from './model.js';
 import { P, add, sub, mul, mix, dist, unit, perp, polar, angleOf, norm180, angDiff, rad, dot, cross, lineCross, emptyBox, growPt, growBox, isBox, pad, boxMid, boxDist, inBox, sampleCurve, subCurve, curveAt, segCount, backFromEnd, carry, arcPts, segDist } from './geom.js';
 
-const LW = CRP.line, CAP = 0.7, XH = 0.53;
+const LW = TEMPLATE.line, CAP = 0.7, XH = 0.53;
 const INK = '#000000';
 
 // ---------------------------------------------------------------- Runs of text
@@ -20,7 +20,7 @@ export function setRuns(runs, x, y, st) {
   }
   return { runs: out, w: w0 - x };
 }
-export function captionBlock(str, al, x, yMid, st = CRP.caption, auto = true) {
+export function captionBlock(str, al, x, yMid, st = TEMPLATE.caption, auto = true) {
   const lines = String(str).split('\n'), lh = st.size * 1.18, y0 = yMid - (lines.length - 1) * lh / 2 + st.size * CAP / 2, all = [], box = emptyBox();
   lines.forEach((ln, i) => { const rs = captionRuns(ln, auto), w = rs.reduce((s, r) => s + textWidth(r.s, r.v === 'n' ? st.size : st.sub, st.bold), 0); const p = setRuns(rs, al === 'c' ? x - w / 2 : al === 'r' ? x - w : x, y0 + i * lh, st); p.runs.forEach(r => { r.line = i; growBox(box, r.box); }); all.push(...p.runs); });
   if (!isBox(box)) growPt(box, P(x, yMid), 3);
@@ -31,7 +31,7 @@ export function captionBlock(str, al, x, yMid, st = CRP.caption, auto = true) {
 /** A superscript numeral steps out of the label when a bond already uses its upper-right corner. */
 const oxOutside = (d, id, adj) => d.atoms[id].ox.s === 'sup' && adj[id].some(n => angDiff(angleOf(d.atoms[id], d.atoms[n.id]), -28) < 52);
 function atomLabel(d, id, adj) {
-  const a = d.atoms[id], ns = adj[id], std = valences(a.t, 0), st = CRP.label;
+  const a = d.atoms[id], ns = adj[id], std = valences(a.t, 0), st = TEMPLATE.label;
   const bare = a.t === 'C' && ns.length && !a.show && a.h == null;
   const ox = a.ox && a.ox.v != null && a.ox.s !== 'num' && !oxOutside(d, id, adj) ? (a.ox.s === 'paren' ? { s: `(${roman(a.ox.v)})`, v: 'n', key: 'ox' } : { s: roman(a.ox.v), v: 'sup', key: 'ox' }) : null;
   if (bare && !ox) return null;
@@ -101,8 +101,8 @@ function atomMarks(d, id, adj, lab) {
   return list.map((m, i) => ({ m, i })).sort((p, q) => (p.m.k === 'lp' || p.m.k === 'rad' ? 0 : 1) - (q.m.k === 'lp' || q.m.k === 'rad' ? 0 : 1)).map(({ m, i }) => {
     const g = angs[i], u = polar(P(0, 0), g, 1); let half, r = 0;
     const tx = m.k === 'dp' || m.k === 'dm' ? markText(m) : m.k === 'num' ? [{ s: (a.ox.v > 0 ? '+' : a.ox.v < 0 ? '−' : '') + Math.abs(a.ox.v), v: 'n' }] : m.k === 'rom' ? [{ s: roman(a.ox.v), v: 'n' }] : null;
-    const st = { size: CRP.mark.size, sub: CRP.mark.size * 0.8, bold: m.k === 'rom' };
-    if (m.k === 'lp') half = 1.0; else if (m.k === 'rad') half = 1.1; else if (m.k === 'q') half = Math.abs(a.q) > 1 ? CRP.mark.circle + 1 : CRP.mark.circle; else half = m.k === 'rom' ? 2.9 : 3.4;
+    const st = { size: TEMPLATE.mark.size, sub: TEMPLATE.mark.size * 0.8, bold: m.k === 'rom' };
+    if (m.k === 'lp') half = 1.0; else if (m.k === 'rad') half = 1.1; else if (m.k === 'q') half = Math.abs(a.q) > 1 ? TEMPLATE.mark.circle + 1 : TEMPLATE.mark.circle; else half = m.k === 'rom' ? 2.9 : 3.4;
     const gap = m.k === 'lp' || m.k === 'rad' ? 1.5 : 1.0, min = lab ? 0 : m.k === 'lp' ? 3.6 : m.k === 'rad' ? 3.2 : m.k === 'q' ? 6 : 6.2;
     for (r = min; r < 60; r += 0.2) { const c = add(P(a.x, a.y), mul(u, r)); if ((!lab || lab.rects.every(b => boxDist(c, b) >= half + gap)) && dots.every(q => dist(q, c) >= half + q.r + 0.5)) break; }
     const c = add(P(a.x, a.y), mul(u, r)); let runs = null, box;
@@ -115,12 +115,12 @@ function atomMarks(d, id, adj, lab) {
 
 // ---------------------------------------------------------------- Bonds
 /** Distance from the atom along `dir` at which a bond clears the atom's label. */
-function clear(at, lab, dir, max, margin = CRP.margin) {
+function clear(at, lab, dir, max, margin = TEMPLATE.margin) {
   if (!lab) return 0;
   for (let r = 0; r < max; r += 0.15) { const p = add(at, mul(dir, r)); if (lab.rects.every(b => boxDist(p, b) >= margin)) return r; }
   return max;
 }
-const SP = L * CRP.spacing;
+const SP = L * TEMPLATE.spacing;
 function drawBond(d, id, g, out) {
   const b = d.bonds[id], A = d.atoms[b.a], B = d.atoms[b.b], v = unit(sub(B, A)), n = perp(v), D = dist(A, B), col = b.col || INK, ref = 'b' + id;
   if (D < 0.5) return;
@@ -154,7 +154,7 @@ function drawBond(d, id, g, out) {
     return [end(A, la, ca, v, b.a), end(B, lb, cb, mul(v, -1), b.b)];
   };
   if (b.s === 'wedge' || b.s === 'hash') {
-    const w = CRP.wedge / 2, w0 = 0.3;
+    const w = TEMPLATE.wedge / 2, w0 = 0.3;
     if (b.s === 'wedge') {
       let e1 = add(q, mul(n, w)), e2 = sub(q, mul(n, w));
       if (!lb) { // meet the neighbouring bonds cleanly
@@ -163,11 +163,11 @@ function drawBond(d, id, g, out) {
       }
       out.push({ k: 'path', d: [['M', add(p, mul(n, w0))], ['L', e1], ['L', e2], ['L', sub(p, mul(n, w0))], ['Z']], fill: col, ref });
     } else {
-      const l = dist(p, q), k = Math.max(2, Math.round((l - LW) / CRP.hash)); for (let i = 0; i <= k; i++) { const t = i / k, c = mix(add(p, mul(v, LW / 2)), sub(q, mul(v, LW / 2)), t), h = w0 + (w - w0) * ((ca + l * t) / D); line(add(c, mul(n, h + 0.15)), sub(c, mul(n, h + 0.15))); }
+      const l = dist(p, q), k = Math.max(2, Math.round((l - LW) / TEMPLATE.hash)); for (let i = 0; i <= k; i++) { const t = i / k, c = mix(add(p, mul(v, LW / 2)), sub(q, mul(v, LW / 2)), t), h = w0 + (w - w0) * ((ca + l * t) / D); line(add(c, mul(n, h + 0.15)), sub(c, mul(n, h + 0.15))); }
     }
     return;
   }
-  if (b.s === 'bold') { line(p, q, { w: CRP.bold * 1.0 }); return; }
+  if (b.s === 'bold') { line(p, q, { w: TEMPLATE.bold * 1.0 }); return; }
   if (b.s === 'wavy') {
     const l = dist(p, q), k = Math.max(2, Math.round(l / 2.7)), h = l / k, pts = [['M', p]];
     for (let i = 0; i < k; i++) { const s = i % 2 ? -1 : 1, x = add(p, mul(v, h * i)), y = add(p, mul(v, h * (i + 1))); pts.push(['C', add(add(x, mul(v, h * 0.3)), mul(n, s * 1.75)), add(sub(y, mul(v, h * 0.3)), mul(n, s * 1.75)), y]); }
@@ -192,7 +192,7 @@ function corners(d, g, out) {
 }
 
 // ---------------------------------------------------------------- Arrows
-/** Stroke a curve and set a CRP solid head on it. half: 0 both barbs, 1 or -1 a single barb (fishhook). */
+/** Stroke a curve and set a solid template head on it. half: 0 both barbs, 1 or -1 a single barb (fishhook). */
 function arrowLine(out, c, { head, half, notch = 0.125, barb = 0, col = INK, ref, w = LW, tail = 0, dash = null }) {
   const L0 = sampleCurve(c, 24).reduce((s, p, i, a) => i ? s + dist(p, a[i - 1]) : 0, 0), h = Math.min(head, L0 * 0.7), hw = half * h / head;
   const tipAt = (curve) => { const tip = curve[curve.length - 1], bu = backFromEnd(curve, h), back = curveAt(curve, bu), v = unit(sub(tip, back)), n = perp(v), nk = sub(tip, mul(v, h * (1 - notch))); return { tip, v, n, nk, bu, back }; };
@@ -245,7 +245,7 @@ export function pushCurve(d, g, a) {
 }
 export function rxnEnds(a) { const v = polar(P(0, 0), a.ang || 0, a.len / 2); return [sub(a, v), add(a, v)]; }
 function drawRxn(d, id, g, out) {
-  const a = d.arrows[id], ref = 'r' + id, col = a.col || INK, [t, h] = rxnEnds(a), v = unit(sub(h, t)), n = perp(v), st = CRP.arrow;
+  const a = d.arrows[id], ref = 'r' + id, col = a.col || INK, [t, h] = rxnEnds(a), v = unit(sub(h, t)), n = perp(v), st = TEMPLATE.arrow;
   const seg = (x, y) => [x, mix(x, y, 1 / 3), mix(x, y, 2 / 3), y], o = { head: st.head, half: st.half, notch: st.notch, col, ref };
   let top = 0, bot = 0;
   if (a.t === 'res') arrowLine(out, seg(t, h), { ...o, tail: 1 });
@@ -263,7 +263,7 @@ function drawRxn(d, id, g, out) {
   }
   const box = growPt(growPt(emptyBox(), t, 3), h, 3), upright = Math.abs(v.y) < 0.35;
   const put = (s, above) => {
-    if (!s) return; const lines = s.split('\n').length, H = CRP.caption.size * (CAP + (lines - 1) * 1.18); let bl;
+    if (!s) return; const lines = s.split('\n').length, H = TEMPLATE.caption.size * (CAP + (lines - 1) * 1.18); let bl;
     if (upright) bl = captionBlock(s, 'c', a.x, above ? a.y - top - 4.6 - H / 2 : a.y + bot + 4.6 + H / 2);
     else bl = captionBlock(s, above ? 'l' : 'r', a.x + (above ? 7 : -7), a.y);
     bl.runs.forEach(r => out.push(textPrim(r, col, ref))); growBox(box, bl.box); g.capBox[ref + (above ? 'A' : 'B')] = bl.box; g.baseY[ref + (above ? 'A' : 'B')] = bl.base;
@@ -288,14 +288,14 @@ function drawBracket(d, id, g, out) {
   else { path([['M', P(x0 + t, y0)], ['L', P(x0, y0)], ['L', P(x0, y1)], ['L', P(x0 + t, y1)]]); path([['M', P(x1 - t, y0)], ['L', P(x1, y0)], ['L', P(x1, y1)], ['L', P(x1 - t, y1)]]); }
   let x = x1 + 2.6; const full = { ...box };
   if (b.sup) {
-    for (const piece of b.sup.split(/(‡)/)) { if (!piece) continue; if (piece === '‡') { const w = dagger(out, x, y0 + 7.2, 8.6, col, ref); x += w + 1.6; } else { const r = setRuns(markup(piece), x, y0 + 6, { size: CRP.label.size, sub: CRP.label.sub, bold: true }); r.runs.forEach(q => out.push(textPrim(q, col, ref))); x += r.w + 1; } }
+    for (const piece of b.sup.split(/(‡)/)) { if (!piece) continue; if (piece === '‡') { const w = dagger(out, x, y0 + 7.2, 8.6, col, ref); x += w + 1.6; } else { const r = setRuns(markup(piece), x, y0 + 6, { size: TEMPLATE.label.size, sub: TEMPLATE.label.sub, bold: true }); r.runs.forEach(q => out.push(textPrim(q, col, ref))); x += r.w + 1; } }
   }
-  if (b.q) { const c = P(x + CRP.mark.circle + 0.4, y0 + 2.6); circled(out, c, b.q, col, ref); x += CRP.mark.circle * 2 + 1; }
+  if (b.q) { const c = P(x + TEMPLATE.mark.circle + 0.4, y0 + 2.6); circled(out, c, b.q, col, ref); x += TEMPLATE.mark.circle * 2 + 1; }
   if (b.sub) { const r = setRuns(markup(b.sub), x1 + 2.2, y1 + 1.2, { size: 8, sub: 6, bold: true }); r.runs.forEach(q => out.push(textPrim(q, col, ref))); x = Math.max(x, x1 + 2.2 + r.w); full.y1 += 3; }
   full.x1 = Math.max(full.x1, x); full.y0 -= b.sup || b.q ? 2 : 0; g.box[ref] = full; g.brk[id] = box;
 }
 function circled(out, c, q, col, ref) {
-  const m = CRP.mark, many = Math.abs(q) > 1, r = many ? m.circle + 1.1 : m.circle; out.push({ k: 'circ', x: c.x, y: c.y, r, stroke: col, w: m.stroke, ref });
+  const m = TEMPLATE.mark, many = Math.abs(q) > 1, r = many ? m.circle + 1.1 : m.circle; out.push({ k: 'circ', x: c.x, y: c.y, r, stroke: col, w: m.stroke, ref });
   if (many) { const s = Math.abs(q) + (q > 0 ? '+' : '−'), w = textWidth(s, 6, true); out.push({ k: 'text', x: c.x - w / 2, y: c.y + 6 * CAP / 2, s, size: 6, bold: true, col, ref, w }); return; }
   const h = r * 0.58; out.push({ k: 'path', d: [['M', P(c.x - h, c.y)], ['L', P(c.x + h, c.y)]], stroke: col, w: m.stroke + 0.1, ref }); if (q > 0) out.push({ k: 'path', d: [['M', P(c.x, c.y - h)], ['L', P(c.x, c.y + h)]], stroke: col, w: m.stroke + 0.1, ref });
 }
@@ -313,7 +313,7 @@ export function occupants(d, g, c) {
 }
 function drawCycle(d, id, g, out) {
   const c = d.cycles[id], ref = 'y' + id, col = c.col || INK, occ = occupants(d, g, c), step = c.dir * 360 / c.n, all = emptyBox(); g.occ[id] = occ; g.arcs[id] = [];
-  const o = { head: CRP.arrow.head * 0.8, half: CRP.arrow.half * 0.85, notch: 0.125, col, ref };
+  const o = { head: TEMPLATE.arrow.head * 0.8, half: TEMPLATE.arrow.half * 0.85, notch: 0.125, col, ref };
   for (let i = 0; i < c.n; i++) {
     const a0 = slotAngle(c, i), A = occ[i].box, B = occ[(i + 1) % c.n].box, inA = isBox(A) ? pad(A, 4.5) : null, inB = isBox(B) ? pad(B, 4.5) : null, gap = Math.min(16, 9 / c.r * 57.3);
     const N = 180, at = k => a0 + step * k / N; let s = 0, e = N;
@@ -326,9 +326,9 @@ function drawCycle(d, id, g, out) {
     const am = (at(s) + at(e)) / 2, M = polar(c, am, c.r), nOut = polar(P(0, 0), am, 1), T = mul(perp(nOut), c.dir), st = c.steps[i] || {}, arc = { s: at(s), e: at(e), m: am, M, nOut, T, pts };
     g.arcs[id].push(arc);
     const wide = Math.min(20, dist(polar(c, at(s), c.r), polar(c, at(e), c.r)) * 0.36), hi = 17, PI = add(add(M, mul(nOut, hi)), mul(T, -wide)), PO = add(add(M, mul(nOut, hi)), mul(T, wide));
-    const cI = add(add(M, mul(nOut, -hi * 0.06)), mul(T, -wide * 0.62)), cO = add(add(M, mul(nOut, -hi * 0.06)), mul(T, wide * 0.62)), sm = { head: CRP.curly.head, half: CRP.curly.half, notch: 0.125, col, ref };
+    const cI = add(add(M, mul(nOut, -hi * 0.06)), mul(T, -wide * 0.62)), cO = add(add(M, mul(nOut, -hi * 0.06)), mul(T, wide * 0.62)), sm = { head: TEMPLATE.curly.head, half: TEMPLATE.curly.half, notch: 0.125, col, ref };
     const label = (s, p, v) => {
-      const right = v.x > 0.38, left = v.x < -0.38, w = Math.max(...s.split('\n').map(t => captionRuns(t).reduce((q, r) => q + textWidth(r.s, r.v === 'n' ? 10 : 7.5, false), 0))), h = CRP.caption.size * (CAP + (s.split('\n').length - 1) * 1.18);
+      const right = v.x > 0.38, left = v.x < -0.38, w = Math.max(...s.split('\n').map(t => captionRuns(t).reduce((q, r) => q + textWidth(r.s, r.v === 'n' ? 10 : 7.5, false), 0))), h = TEMPLATE.caption.size * (CAP + (s.split('\n').length - 1) * 1.18);
       const dx = right ? 2.6 : left ? -2.6 : 0, y = p.y + (Math.abs(v.y) > 0.5 || (!right && !left) ? Math.sign(v.y || 1) * (h / 2 + 2.4) * (right || left ? 0.55 : 1) : 0), bl = captionBlock(s, right ? 'l' : left ? 'r' : 'c', p.x + dx, y);
       bl.runs.forEach(r => out.push(textPrim(r, col, ref))); growBox(all, bl.box); return bl;
     };
@@ -341,7 +341,7 @@ function drawCycle(d, id, g, out) {
       const p = add(M, mul(nOut, -9)), inX = -nOut.x, bl = captionBlock(st.l, inX > 0.38 ? 'l' : inX < -0.38 ? 'r' : 'c', p.x, p.y - (Math.abs(nOut.y) > 0.6 ? nOut.y * 3 : 0), { size: 8, sub: 6, bold: false }); bl.runs.forEach(r => out.push(textPrim(r, col, ref)));
     }
   }
-  if (c.mid) { const bl = captionBlock(c.mid, 'c', c.x, c.y, CRP.label); bl.runs.forEach(r => out.push(textPrim(r, col, ref))); growBox(all, bl.box); }
+  if (c.mid) { const bl = captionBlock(c.mid, 'c', c.x, c.y, TEMPLATE.label); bl.runs.forEach(r => out.push(textPrim(r, col, ref))); growBox(all, bl.box); }
   g.box[ref] = all;
 }
 
@@ -363,13 +363,13 @@ export function buildScene(d) {
     }
   }
   const left = new Set(Object.keys(d.atoms)); for (const a of left) { const ids = component(d, a, adj), box = emptyBox(); ids.forEach(i => { left.delete(i); growBox(box, g.atomBox[i]); }); g.mols.push({ ids, box }); }
-  for (const id in d.texts) { const t = d.texts[id], bl = captionBlock(t.s, t.al, t.x, t.y, { ...CRP.caption, bold: !!t.b, italic: !!t.i }, t.f !== false); bl.runs.forEach(r => out.push(textPrim(r, t.col || INK, 't' + id))); g.box['t' + id] = bl.box; g.baseY['t' + id] = bl.base; }
+  for (const id in d.texts) { const t = d.texts[id], bl = captionBlock(t.s, t.al, t.x, t.y, { ...TEMPLATE.caption, bold: !!t.b, italic: !!t.i }, t.f !== false); bl.runs.forEach(r => out.push(textPrim(r, t.col || INK, 't' + id))); g.box['t' + id] = bl.box; g.baseY['t' + id] = bl.base; }
   for (const id in d.arrows) {
     const a = d.arrows[id], ref = 'r' + id;
     if (a.k !== 'push') { drawRxn(d, id, g, out); continue; }
     const c = pushCurve(d, g, a), box = emptyBox(); g.curve[id] = c.cut; g.full[id] = c; sampleCurve(c.cut, 16).forEach(p => growPt(box, p, 2)); g.box[ref] = box;
     const big = a.e === 0; let barb = 0; if (a.e === 1) { const p = c.cut, u = sub(p[p.length - 1], p[0]), m = curveAt(p, segCount(p) / 2); barb = cross(u, sub(m, p[0])) > 0 ? 1 : -1; if (a.flip) barb = -barb; }
-    arrowLine(out, c.cut, { ...(big ? { head: CRP.arrow.head, half: CRP.arrow.half } : { head: CRP.curly.head, half: a.e === 1 ? CRP.curly.half * 1.35 : CRP.curly.half }), notch: 0.125, barb, col: a.col || INK, ref });
+    arrowLine(out, c.cut, { ...(big ? { head: TEMPLATE.arrow.head, half: TEMPLATE.arrow.half } : { head: TEMPLATE.curly.head, half: a.e === 1 ? TEMPLATE.curly.half * 1.35 : TEMPLATE.curly.half }), notch: 0.125, barb, col: a.col || INK, ref });
   }
   // structures that carry a bracket take the bracket's extent, so cycles and spacing leave room for it
   for (const id in d.brackets) { drawBracket(d, id, g, out); const w = g.wraps[id]; if (w) for (const m of g.mols) if ([...w].some(i => m.ids.has(i))) growBox(m.box, g.box['k' + id]); }

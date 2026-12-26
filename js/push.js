@@ -1,5 +1,5 @@
 // Curly arrows: what a finger can snap to, a well-shaped default arrow, and what the arrows do to the electrons.
-import { CRP } from './crp.js';
+import { TEMPLATE } from './template.js';
 import { P, add, sub, mul, dist, mix, unit, perp, polar, angleOf, angDiff, sampleCurve, boxDist, segDist, arcCurve, curveAt, backFromEnd, smoothStroke, emptyBox, growBox, boxMid, boxesHit, pad } from './geom.js';
 import { buildScene, pushCurve, anchorPoint } from './scene.js';
 import { adjacency, component, addBond, addArrow, addText, bondBetween, duplicate, transform, sproutAngles, hCount, cleanUp, count, dropAnchors, rotator, crossOut, L } from './model.js';
@@ -131,7 +131,7 @@ export function nextStep(d, seed) {
   // set the product species out in a row after a reaction arrow
   const g1 = buildScene(d), pieces = g1.mols.filter(x => [...x.ids].some(i => fresh.includes(i))).sort((p, q) => boxMid(p.box).x - boxMid(q.box).x), y = boxMid(src).y;
   let arrow = Object.keys(d.arrows).find(i => { const a = d.arrows[i]; return a.k === 'rxn' && Math.abs(a.y - y) < 40 && a.x - a.len / 2 > src.x1 - 4 && a.x - a.len / 2 < src.x1 + 50; });
-  if (!arrow) arrow = addArrow(d, { k: 'rxn', t: 'fwd', x: src.x1 + 12 + CRP.arrow.len / 2, y, len: CRP.arrow.len, ang: 0, above: '', below: '' });
+  if (!arrow) arrow = addArrow(d, { k: 'rxn', t: 'fwd', x: src.x1 + 12 + TEMPLATE.arrow.len / 2, y, len: TEMPLATE.arrow.len, ang: 0, above: '', below: '' });
   let x = d.arrows[arrow].x + d.arrows[arrow].len / 2 + 12; const sel = new Set(), y0 = d.arrows[arrow].y, plain = { arrows: new Set(), texts: new Set(), brackets: new Set(), cycles: new Set() };
   pieces.forEach((p, i) => { if (i) { addText(d, x + 3, y0, '+'); x += 14; } const c = boxMid(p.box), s = P(x - p.box.x0, y0 - c.y); transform(d, { atoms: p.ids, ...plain }, q => add(q, s)); x += p.box.x1 - p.box.x0 + 8; p.ids.forEach(j => sel.add('a' + j)); });
   dropAnchors(d); return { sel, arrow };

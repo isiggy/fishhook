@@ -6,7 +6,7 @@ import { emptyBox, growBox, isBox, P } from './geom.js';
 import * as store from './store.js';
 
 export const S = {
-  doc: null, base: null, g: null, sel: new Set(), tool: 'bond', pending: null, over: '', under: '', loupe: null,
+  doc: null, base: null, g: null, sel: new Set(), tool: 'bond', pending: null, over: '', under: '', loupe: null, hover: null,
   opt: { bond: 'single', ring: 'benzene', atom: 'O', dots: 'lp', charge: '+', ox: { v: 2, s: 'sup' }, push: 2, arc: false, autoPair: true, rxn: 'fwd', bracket: 'ts', cycN: 4, cycDir: 1, add: false },
   set: { lock: true, grid: 'off', loupe: true, last: null, seen: false },
   view: { s: 2.7, x: 0, y: 0 },

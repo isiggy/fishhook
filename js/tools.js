@@ -1,13 +1,13 @@
 // What each tool does with a tap, a drag and a stroke. Everything is previewed live and committed on release.
 import { S, attempt, commit, cancel, edit, geo, touch, draw, emit, reachPt, fit } from './app.js';
-import { CRP } from './crp.js';
+import { TEMPLATE } from './template.js';
 import * as M from './model.js';
 import { L } from './model.js';
 import { P, add, sub, mul, mix, dist, polar, angleOf, angDiff, norm180, segDist, inPoly, boxDist, inBox, boxMid, pad, sampleCurve, emptyBox, growBox, isBox, curveAt, segCount, dot, carry, rad, perp } from './geom.js';
 import { snapAnchor, electronSource, autoArrow, strokeArrow, facePair } from './push.js';
 import { anchorPoint, slotPoint, slotAngle, buildScene, rxnEnds } from './scene.js';
 import { bowOf } from './geom.js';
-import { splitCharge } from './chem.js';
+import { splitCharge, units } from './chem.js';
 
 export const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms || 8); } catch { /* not supported */ } };
 export const RINGS = { r3: { n: 3 }, r4: { n: 4 }, r5: { n: 5 }, r6: { n: 6 }, benzene: { n: 6, arom: true }, cp: { n: 5, dbl: [1, 3] }, r7: { n: 7 }, r8: { n: 8 }, chair: { n: 6, chair: true } };
@@ -37,6 +37,23 @@ export function pick(p, R = reachPt(), want = 'mabrtky') {
 export const pickAtom = (p, R) => { const h = pick(p, R, 'a'); return h ? h.id : null; };
 export function selectedAtoms() { return M.reach(S.doc, S.sel).atoms; }
 export function molOf(id) { return [...M.component(S.doc, id)]; }
+
+/** What a click here would act on with the current tool, so that it can be lit up under the cursor. */
+export function hoverRef(p) {
+  const R = reachPt(false), near = want => pick(p, R, want), ref = h => h && h.ref, rxnOnly = h => h && h.k === 'r' && S.doc.arrows[h.id].k !== 'rxn' ? null : ref(h);
+  if (handles().some(h => dist(p, h.p) < 24 / S.view.s)) return null;
+  switch (S.tool) {
+    case 'select': return ref(near('mabrtky'));
+    case 'chain': case 'atom': return ref(near('a'));
+    case 'text': return rxnOnly(near('atry'));
+    case 'rxn': return S.opt.rxn === 'plus' ? null : rxnOnly(near('r'));
+    case 'erase': return ref(pick(p, R * 0.6) || pick(p, R));
+    case 'pair': case 'charge': case 'ox': { const { near: m, id } = markUnder(p, R); return m ? m.ref : id ? 'a' + id : S.tool === 'charge' ? ref(near('k')) : null; }
+    case 'cycle': return slotUnder(p, R) ? null : ref(near('yat'));
+    case 'push': { const to = S.pending, e = S.opt.push || 2, cap = to ? null : speciesUnder(p, R), s = snapAnchor(S.doc, geo(), p, R, to ? 'to' : 'from', e, to ? to.from : null); if (cap) return 't' + cap; if (!s || s.a.t === 'gap') return null; return s.a.t === 'mark' ? `m${s.a.id}:${s.a.i}` : s.a.t[0] + s.a.id; }
+    default: return ref(near('ab'));
+  }
+}
 
 // ---------------------------------------------------------------- Shared marks on the overlay
 const px = n => n / S.view.s;
@@ -114,7 +131,6 @@ export function setRadius(d, id, r, occ = geo().occ[id]) { const c = d.cycles[id
 export const TOOLS = {};
 
 TOOLS.select = {
-  hint: 'Tap to select, tap again for the whole molecule. Draw around things to select several.',
   down(p, R) {
     const hs = handles().map(h => ({ h, r: dist(p, h.p) })).sort((a, b) => a.r - b.r)[0]; if (hs && hs.r < px(24)) return dragHandle(hs.h, p);
     const hit = pick(p, R), key = hit && hit.ref, inSel = hit && (S.sel.has(key) || (hit.k === 'a' && selectedAtoms().has(hit.id)) || (hit.k === 'b' && [S.doc.bonds[hit.id].a, S.doc.bonds[hit.id].b].every(x => selectedAtoms().has(x))));
@@ -180,7 +196,6 @@ export function changeBond(id, kind) {
   });
 }
 TOOLS.bond = {
-  hint: 'Tap an atom to grow a bond, or drag one out. Tap a bond to change its order.',
   down(p, R) {
     const hit = pick(p, R, 'ab'), drag = bondDrag(p, R, bondWith);
     return { move: q => drag.move(q), up(q, moved) {
@@ -191,7 +206,6 @@ TOOLS.bond = {
   },
 };
 TOOLS.chain = {
-  hint: 'Drag to draw a zigzag chain. The number is the count of new carbons.',
   down(p, R) {
     const id = pickAtom(p, R), start = id ? S.doc.atoms[id] : gridPoint(p), adj = geo().adj; let ok = false;
     return { move(q) {
@@ -205,7 +219,6 @@ TOOLS.chain = {
   },
 };
 TOOLS.ring = {
-  hint: 'Tap an atom or a bond to attach a ring, or empty paper to start one. Drag to choose the direction.',
   down(p, R) {
     const kind = RINGS[S.opt.ring], hit = pick(p, R, 'ab'), at = gridPoint(p);
     const put = q => {
@@ -222,8 +235,24 @@ TOOLS.ring = {
 function ringWay(id, adj) { const a = S.base.atoms[id]; return adj[id].length === 1 ? angleOf(S.base.atoms[adj[id][0].id], a) : adj[id].length ? M.sproutAngles(S.base, id, adj)[0] : 90; }
 
 export function setLabel(d, id, text) { const a = d.atoms[id], { text: t, q } = splitCharge(text.trim()); if (!t) return; const el = /^[A-Z][a-z]?$/.test(t); a.t = t; a.h = null; delete a.show; if (q) { a.q = q; a.qa = null; } else if (!el) a.q = 0; if (t === 'C') a.q = q; }
+/** The atom a typed caption such as "I-", "HO-" or "Et3N" stands for: {t, q, h, pairs}, or null if it is not a species that can take part in arrows. */
+export function speciesOf(s) {
+  if (/\n/.test(s.trim())) return null; const typed = s.trim().replace(/[_{}]/g, ''), { text, q } = splitCharge(typed); if (!units(text) || /^SN[12]$/.test(text)) return null;
+  const d = M.newDoc(), id = M.addAtom(d, 0, 0); setLabel(d, id, typed); const a = d.atoms[id]; if (/^[A-Z][a-z]?$/.test(a.t)) a.h = 0; // as typed: "I" is not HI
+  const pairs = M.expectedPairs(d, id, M.adjacency(d)); return q || pairs ? { t: a.t, q: a.q, h: a.h, pairs } : null;
+}
+/** Swap a caption for the atom it stands for, in the same place. Curly arrows drawn next to it by hand are attached to it. */
+export function textToAtom(d, tid) {
+  const t = d.texts[tid], sp = t && speciesOf(t.s); if (!sp) return null; const was = buildScene(d).box['t' + tid];
+  const id = M.addAtom(d, t.x, t.y, sp.t, { q: sp.q, h: sp.h, ...(t.col && { col: t.col }) }); delete d.texts[tid]; d.atoms[id].x += was.x0 - buildScene(d).labels[id].box.x0;
+  for (const a of Object.values(d.arrows)) if (a.k === 'push') {
+    const by = e => e.t === 'pt' && boxDist(e, was) < 7; if (by(a.from)) { const to = a.c[a.c.length - 1], g = finishPush(d, { from: { t: 'atom', id }, e: a.e }, to); a.from = electronSource(d, g, { t: 'atom', id }, a.e || 2, to); } else if (by(a.to)) a.to = { t: 'atom', id };
+  }
+  return id;
+}
+/** With "Add pair" on, a two-electron arrow may start on a caption that has a lone pair to give. */
+function speciesUnder(p, R) { if (!S.opt.autoPair || S.opt.push !== 2) return null; const h = pick(p, R, 'at'); return h && h.k === 't' && (speciesOf(S.doc.texts[h.id].s) || {}).pairs > 0 ? h.id : null; }
 TOOLS.atom = {
-  hint: 'Tap an atom to relabel it, or drag from an atom to add a bond ending in this label.',
   down(p, R) {
     const lab = S.opt.atom, drag = bondDrag(p, R, (d, a, b, made) => { M.addBond(d, a, b); if (made) setLabel(d, b, lab); }), hit = drag.id;
     return { move(q) { if (hit) drag.move(q); }, up(q, moved) {
@@ -234,20 +263,19 @@ TOOLS.atom = {
   },
 };
 TOOLS.text = {
-  hint: 'Tap paper to write a caption. Tap a label, caption or reaction arrow to edit its text.',
   down(p, R) { const hit = pick(p, R, 'atry'); return { move() {}, up(q, moved) { if (moved) return; if (hit && hit.k === 'r' && S.doc.arrows[hit.id].k === 'push') return emit('compose', { new: gridPoint(p) }); emit('compose', hit && hit.k !== 'y' ? { ref: hit.ref } : hit ? { ref: hit.ref, arc: nearestArc(hit.id, p) } : { new: gridPoint(p) }); } }; },
 };
 TOOLS.erase = {
-  hint: 'Tap something to delete it, or rub across several things.',
   down(p, R) { const gone = new Set(), hitAt = q => { const h = pick(q, R * 0.6); if (h) gone.add(h.ref); }; hitAt(p); if (!gone.size) { const h = pick(p, R); if (h) gone.add(h.ref); } const path = [p];
     return { move(q) { const l = path[path.length - 1], n = Math.ceil(dist(l, q) / 2); for (let i = 1; i <= n; i++) hitAt(mix(l, q, i / n)); path.push(q); const refs = [...gone]; attempt(d => { wipe(d, refs); }); over(ring(q, 16, 'rub')); }, up() { const refs = [...gone]; if (refs.length) { attempt(d => { wipe(d, refs); }); buzz(); } commit(); } }; },
 };
 export function wipe(d, refs) { const had = M.adjacency(d), linked = new Set(Object.keys(had).filter(i => had[i].length)); const marks = refs.filter(r => r[0] === 'm').sort().reverse(); marks.forEach(m => M.removeMark(d, m)); M.removeSel(d, new Set(refs.filter(r => r[0] !== 'm'))); M.tidyStrays(d, linked); }
 
 // ---- Electrons, charges, oxidation states: tap for automatic placement, drag for a direction
+function markUnder(p, R) { const m = pick(p, R * 0.85, 'm'), id = pickAtom(p, R); return { id, near: m && (!id || dist(p, geo().marks[m.id].find(x => x.ref === m.ref)) < dist(p, S.doc.atoms[id]) * 0.8) ? m : null }; }
 function markTool(apply, onMark) {
   return function (p, R) {
-    const m = pick(p, R * 0.85, 'm'), id = pickAtom(p, R), near = m && (!id || dist(p, geo().marks[m.id].find(x => x.ref === m.ref)) < dist(p, S.doc.atoms[id]) * 0.8) ? m : null; let ang = null, mk = null;
+    const { id, near } = markUnder(p, R); let ang = null, mk = null;
     return { move(q) { if (near) { mk ||= dragMark(near.ref); return mk.move(q); } if (!id) return; const c = S.base.atoms[id]; if (dist(c, q) < L * 0.35) return; ang = Math.round(angleOf(c, q) / 15) * 15; click('a' + ang); attempt(d => apply(d, id, ang)); over(seg(c, polar(c, ang, L * 1.4), 'guide')); },
       up(q, moved) { if (mk) return mk.up(); if (near && !moved && onMark && onMark(near)) return; const t = near ? near.id : id; if (!t) { cancel(); const k = pick(p, R, 'k'); if (k && S.tool === 'charge' && 'q' in S.base.brackets[k.id] && /^[+-]$/.test(S.opt.charge)) edit(d => { d.brackets[k.id].q += S.opt.charge === '+' ? 1 : -1; }); else say('Tap on an atom.'); return; } if (ang == null) attempt(d => apply(d, t, null)); commit(); } };
   };
@@ -260,14 +288,14 @@ function pairTap(d, id, ang) {
 }
 export function fillPairs(d, id, adj = M.adjacency(d)) { const a = d.atoms[id], n = M.expectedPairs(d, id, adj) - M.count(a, 'lp'); for (let i = 0; i < n; i++) a.marks.push({ k: 'lp', a: null }); return n; }
 export function fillAll(ids) { let n = 0; edit(d => { const adj = M.adjacency(d); for (const id of ids || Object.keys(d.atoms)) if (d.atoms[id].t !== 'C') n += Math.max(0, fillPairs(d, id, adj)); }); return n; }
-TOOLS.pair = { hint: 'Tap an atom to add a lone pair; tap again for the next one. Drag outwards to place it on a side.', down: markTool(pairTap, m => { if (/:\d+$/.test(m.ref)) { edit(d => M.removeMark(d, m.ref)); return true; } return false; }) };
+TOOLS.pair = { down: markTool(pairTap, m => { if (/:\d+$/.test(m.ref)) { edit(d => M.removeMark(d, m.ref)); return true; } return false; }) };
 export function chargeTap(d, id, ang, what = S.opt.charge) {
   const a = d.atoms[id];
   if (what === '+' || what === '-') { a.q = Math.max(-6, Math.min(6, a.q + (what === '+' ? 1 : -1))); if (ang != null) a.qa = ang; else if (!a.q) a.qa = null; }
   else { const k = what === 'd+' ? 'dp' : 'dm', i = a.marks.findIndex(m => m.k === k), o = a.marks.findIndex(m => m.k === (k === 'dp' ? 'dm' : 'dp')); if (i >= 0 && ang == null) M.dropMark(d, id, i); else { if (o >= 0) M.dropMark(d, id, o); if (i >= 0) a.marks[i].a = ang; else a.marks.push({ k, a: ang }); } }
 }
-TOOLS.charge = { hint: 'Tap an atom to add a charge. Tap again to raise it, or use the opposite sign to cancel it.', down: markTool((d, id, a) => chargeTap(d, id, a)) };
-TOOLS.ox = { hint: 'Choose a value, then tap the metal (or any atom). Tap again to remove it.', down: markTool((d, id, ang) => { const a = d.atoms[id], o = S.opt.ox; if (ang == null && a.ox && a.ox.v === o.v && a.ox.s === o.s) delete a.ox; else a.ox = { ...o, a: ang }; }) };
+TOOLS.charge = { down: markTool((d, id, a) => chargeTap(d, id, a)) };
+TOOLS.ox = { down: markTool((d, id, ang) => { const a = d.atoms[id], o = S.opt.ox; if (ang == null && a.ox && a.ox.v === o.v && a.ox.s === o.s) delete a.ox; else a.ox = { ...o, a: ang }; }) };
 
 // ---- Curly arrows
 export function finishPush(d, a, near) {
@@ -276,27 +304,27 @@ export function finishPush(d, a, near) {
   return buildScene(d);
 }
 TOOLS.push = {
-  hint: 'Draw the arrow by hand and it is smoothed, or tap where the electrons start, then where they go.',
   down(p, R) {
-    const e = S.opt.push, g0 = geo(), from = snapAnchor(S.doc, g0, p, R, 'from', e || 2), raw = [p]; let to = null;
+    const e = S.opt.push, g0 = geo(), cap = S.pending ? null : speciesUnder(p, R), from = cap ? { a: { t: 'text', id: cap }, q: boxMid(g0.box['t' + cap]) } : snapAnchor(S.doc, g0, p, R, 'from', e || 2), raw = [p]; let to = null;
+    const start = from && !cap ? from.a : { t: 'pt', x: p.x, y: p.y }, real = (d, a) => a.t === 'text' ? { t: 'atom', id: textToAtom(d, a.id) } : a; // a caption becomes an atom once the arrow is finished
     if (from) over(ring(from.q));
     return {
       trace(q) { raw.push(q); },
       move(q) {
-        raw.push(q); S.loupe = q; const f = from ? from.a : { t: 'pt', x: p.x, y: p.y }; to = snapAnchor(S.base, g0, q, R, 'to', e || 2, from ? from.a : null); click(to ? JSON.stringify(to.a) : '');
+        raw.push(q); S.loupe = q; const f = start; to = snapAnchor(S.base, g0, q, R, 'to', e || 2, from ? from.a : null); click(to ? JSON.stringify(to.a) : '');
         if (dist(p, q) < 5 && raw.length < 8) return; const t = to ? to.a : { t: 'pt', x: q.x, y: q.y };
         attempt(d => { M.addArrow(d, strokeArrow(d, g0, raw, f, t, e, S.opt.arc)); }); over((from ? ring(from.q) : '') + (to ? ring(to.q) : '') + poly(raw, 'trace'));
       },
       up(q, moved) {
         cancel();
         if (!moved) { // tap, tap
-          if (!S.pending) { if (!from) return say('Tap a lone pair, bond or atom to start the arrow.'); S.pending = { from: from.a, e }; buzz(); say('Now tap where the electrons go.'); emit('strip'); return; }
+          if (!S.pending) { if (!from) return say('Tap a lone pair, bond or atom to start the arrow.'); S.pending = { from: from.a, e }; buzz(); emit('strip'); return; }
           const pf = S.pending.from, t = snapAnchor(S.doc, geo(), p, R, 'to', e || 2, pf); S.pending = null; emit('strip'); if (!t) { draw(); return say('Arrow cancelled.'); }
-          edit(d => { const a = { from: pf, e }; const g = finishPush(d, a, t.q); M.addArrow(d, autoArrow(d, g, pf, t.a, e || 2)); if (!e) d.arrows[Object.keys(d.arrows).pop()].e = 0; }); buzz(); return;
+          edit(d => { const src = real(d, pf), g = finishPush(d, { from: src, e }, t.q); M.addArrow(d, autoArrow(d, g, src, t.a, e || 2)); if (!e) d.arrows[Object.keys(d.arrows).pop()].e = 0; }); buzz(); return;
         }
-        const f = from ? from.a : { t: 'pt', x: p.x, y: p.y }, t = to ? to.a : { t: 'pt', x: q.x, y: q.y }; if (dist(p, q) < 4 && raw.length < 8) return;
+        const t = to ? to.a : { t: 'pt', x: q.x, y: q.y }; if (dist(p, q) < 4 && raw.length < 8) return;
         S.pending = null; edit(d => {
-          const g = finishPush(d, { from: f, e }, raw[Math.min(raw.length - 1, Math.ceil(raw.length * 0.3))]), src = electronSource(d, g, f, e || 2, raw[Math.min(raw.length - 1, Math.ceil(raw.length * 0.3))]);
+          const f = real(d, from ? from.a : start), g = finishPush(d, { from: f, e }, raw[Math.min(raw.length - 1, Math.ceil(raw.length * 0.3))]), src = electronSource(d, g, f, e || 2, raw[Math.min(raw.length - 1, Math.ceil(raw.length * 0.3))]);
           const straight = Math.abs(bowOf(raw, p, q)) < 0.07 && f.t !== 'pt' && t.t !== 'pt';
           const a = straight ? autoArrow(d, g, src, t, e || 2) : strokeArrow(d, g, raw, src, t, e, S.opt.arc); a.e = e; M.addArrow(d, a);
         }); buzz();
@@ -307,7 +335,7 @@ TOOLS.push = {
 
 // ---- Reaction arrows
 export function placeRxn(p, opts = {}) {
-  const g = geo(), d0 = S.base, len = CRP.arrow.len; let c = gridPoint(p); const R = 20;
+  const g = geo(), d0 = S.base, len = TEMPLATE.arrow.len; let c = gridPoint(p); const R = 20;
   if (S.set.grid === 'off') { // sit level with the species on either side, a fixed step away from the one on the left
     const left = g.mols.filter(m => m.box.x1 < p.x + 4 && Math.abs(boxMid(m.box).y - p.y) < R).sort((a, b) => b.box.x1 - a.box.x1)[0]; if (left) { c = P(p.x, boxMid(left.box).y); if (p.x - len / 2 - left.box.x1 < 34) c.x = left.box.x1 + 12 + len / 2; }
     else { const o = Object.values(d0.arrows).find(a => a.k === 'rxn' && Math.abs(a.y - p.y) < R * 0.6 && !(a.ang % 180)); if (o) c = P(p.x, o.y); }
@@ -315,11 +343,10 @@ export function placeRxn(p, opts = {}) {
   return edit(d => M.addArrow(d, { k: 'rxn', t: S.opt.rxn, x: c.x, y: c.y, len, ang: 0, above: '', below: '', ...opts }));
 }
 TOOLS.rxn = {
-  hint: 'Tap to place a reaction arrow. Drag to point it another way. Tap an arrow to add reagents.',
   down(p, R) {
     const hit = pick(p, R, 'r'), mine = hit && S.doc.arrows[hit.id].k === 'rxn' ? hit : null; let made = false;
     if (S.opt.rxn === 'plus') return { move() {}, up(q, moved) { if (moved) return; const g = gridPoint(p), row = S.set.grid === 'off' && geo().mols.map(m => boxMid(m.box).y).concat(Object.values(S.doc.arrows).filter(a => a.k === 'rxn').map(a => a.y)).find(y => Math.abs(y - p.y) < 14); edit(d => M.addText(d, g.x, row !== false && row != null ? row : g.y, '+')); } };
-    return { move(q) { if (mine) return; const s = gridPoint(p), ang = Math.round(angleOf(s, q) / 15) * 15, l = S.set.lock ? CRP.arrow.len : Math.max(18, dist(s, q)); if (dist(s, q) < px(18)) { cancel(); made = false; return; } made = true; click('a' + ang); const c = add(s, polar(P(0, 0), ang, l / 2)); attempt(d => M.addArrow(d, { k: 'rxn', t: S.opt.rxn, x: c.x, y: c.y, len: l, ang, above: '', below: '' })); },
+    return { move(q) { if (mine) return; const s = gridPoint(p), ang = Math.round(angleOf(s, q) / 15) * 15, l = S.set.lock ? TEMPLATE.arrow.len : Math.max(18, dist(s, q)); if (dist(s, q) < px(18)) { cancel(); made = false; return; } made = true; click('a' + ang); const c = add(s, polar(P(0, 0), ang, l / 2)); attempt(d => M.addArrow(d, { k: 'rxn', t: S.opt.rxn, x: c.x, y: c.y, len: l, ang, above: '', below: '' })); },
       up(q, moved) { if (made) { commit(); return; } cancel(); if (mine) { if (!moved) emit('compose', { ref: mine.ref }); return; } const id = placeRxn(p); S.lastRxn = id; emit('strip'); } };
   },
 };
@@ -337,7 +364,6 @@ export function makeRoom(d, id) {
 
 // ---- Brackets
 TOOLS.bracket = {
-  hint: 'Tap a molecule to bracket it, or drag a box around several species.',
   down(p, R) {
     const mk = () => S.opt.bracket === 'ts' ? { t: 'ts', sup: '‡' } : S.opt.bracket === 'n' ? { t: 'par', sup: '', sub: 'n' } : { t: S.opt.bracket, sup: '' }; let box = null;
     return { move(q) { box = { x0: Math.min(p.x, q.x), x1: Math.max(p.x, q.x), y0: Math.min(p.y, q.y), y1: Math.max(p.y, q.y) }; const ids = Object.keys(S.doc.atoms).filter(i => inBox(S.doc.atoms[i], box)); over(`<rect class="lasso" x="${box.x0}" y="${box.y0}" width="${box.x1 - box.x0}" height="${box.y1 - box.y0}"/>` + ids.map(i => ring(S.doc.atoms[i], 5)).join('')); },
@@ -356,7 +382,6 @@ const nearestArc = (id, p) => { const c = S.doc.cycles[id]; let b = 0, bd = 1e9;
 export const cycleRadius = n => Math.max(58, 30 + n * 13);
 export function slotUnder(p, R) { const g = geo(); for (const id in S.doc.cycles) { const c = S.doc.cycles[id]; for (let i = 0; i < c.n; i++) { const o = g.occ[id][i]; if (dist(p, slotPoint(c, i)) < Math.max(13, R) && !isBox(o.box)) return { id, i }; } } return null; }
 TOOLS.cycle = {
-  hint: 'Tap to place a cycle. Then tap a numbered spot to add an intermediate, or an arc to add what goes in and out.',
   down(p, R) {
     const hs = handles().map(h => ({ h, r: dist(p, h.p) })).sort((a, b) => a.r - b.r)[0]; const grab = hs && hs.r < px(24) ? hs.h : null;
     const slot = slotUnder(p, R), hit = slot ? null : pick(p, R, 'yat'); let go = null;
