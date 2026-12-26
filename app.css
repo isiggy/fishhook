@@ -1,5 +1,5 @@
 /* The frame is a drafting stencil: a tinted plastic plate whose tools are cut-outs, with a ruler along its edge
-   marked in bond lengths. Orange is reserved for snapping and handles; it is not in the CRP palette, so it never reads as ink. */
+   marked in bond lengths. Orange is reserved for snapping and handles; it is not in the template palette, so it never reads as ink. */
 @font-face { font-family: Arimo; font-weight: 400; src: url(fonts/arimo-regular.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: Arimo; font-weight: 700; src: url(fonts/arimo-bold.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: 'Barlow SC'; font-weight: 500; src: url(fonts/barlow-500.woff2) format('woff2'); font-display: swap; }
@@ -25,6 +25,7 @@ button svg text { font-family: 'Barlow SC', Arial, sans-serif; }
 #ink text, #loupe text { white-space: pre; }
 #grid circle, #defs circle { fill: #7ab39f; }
 .halos { opacity: .6; } .halo { fill: #9fd6c2; } .halo.l { fill: none; stroke: #9fd6c2; stroke-linecap: round; }
+.hover { opacity: .3; } .hover .halo { fill: var(--plate); } .hover .halo.l { fill: none; stroke: var(--plate); }
 .bad { fill: none; stroke: #e00000; stroke-dasharray: 1.6 1.6; }
 .slot { fill: #f4faf7; stroke: var(--plate); stroke-dasharray: 3 2.4; } .slotn { fill: var(--plate); text-anchor: middle; font-weight: 700; }
 #over { --px: .4px; }
@@ -75,7 +76,6 @@ button svg text { font-family: 'Barlow SC', Arial, sans-serif; }
 .chip sub, .chip sup, .keys sub { font-size: .74em; line-height: 0; }
 .chip.el span { white-space: nowrap; }
 .gap { flex: none; width: 1.5px; height: 26px; margin: 0 5px; background: var(--mist-2); }
-.note { flex: none; padding: 0 6px; color: var(--soft); } .note.hot { color: var(--snap); font-weight: 600; filter: brightness(.82); }
 .step { flex: none; display: inline-flex; align-items: center; color: var(--plate-deep); } .step b { font-weight: 600; min-width: 54px; text-align: center; font-size: 15px; } .step button { width: 40px; height: 42px; display: grid; place-items: center; border-radius: 6px; } .step button:active { background: var(--mist-2); }
 .dot { display: block; width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--mist-2); }
 

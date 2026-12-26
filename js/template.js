@@ -1,7 +1,7 @@
-// The CRP Lab ChemDraw template as numbers. Everything is in points.
-// Change a value here and the canvas, the exports and the CRP check all follow.
-export const CRP = {
-  name: 'CRP',
+// The default template as numbers. Everything is in points.
+// Change a value here and the canvas, the exports and the template check all follow.
+export const TEMPLATE = {
+  name: 'Default template',
   bond: 14.4,            // fixed bond length
   line: 1.08,            // bonds, arrows, brackets
   bold: 1.8,             // ChemDraw "Bold Width"
@@ -25,4 +25,4 @@ export const CRP = {
     { name: 'Grey', hex: '#7D7D7D' },
   ],
 };
-export const PX_PER_PT = CRP.dpi / 72;
+export const PX_PER_PT = TEMPLATE.dpi / 72;

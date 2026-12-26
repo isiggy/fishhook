@@ -1,6 +1,6 @@
 # Fishhook
 
-A reaction mechanism editor for phones, in CRP Lab ChemDraw template format. Plain HTML, CSS and JavaScript: no build step, no libraries, no server.
+A reaction mechanism editor for phones, in the default template format. Plain HTML, CSS and JavaScript: no build step, no libraries, no server.
 
 ## Put it on GitHub Pages
 
@@ -17,7 +17,7 @@ Opening `index.html` straight from disk does not work, because browsers block Ja
 
 ## The template
 
-Every size and colour lives in `js/crp.js`, in points.
+Every size and colour lives in `js/template.js`, in points.
 
 | Setting | Value |
 |---|---|
@@ -39,13 +39,13 @@ When two wide labels sit one bond apart (Pd and Ar, for example), the 1.6 pt mar
 
 | File | What it does |
 |---|---|
-| `js/crp.js` | Template numbers |
+| `js/template.js` | Template numbers |
 | `js/geom.js` | Geometry, and the spline fit that smooths hand-drawn arrows |
 | `js/chem.js` | Valences, label reversal, formula subscripts |
 | `js/model.js` | The document and edits to it: bonds, rings, clean-up |
 | `js/push.js` | Curly arrows: snapping, automatic shapes, the Next step product |
 | `js/scene.js` | Places every label, dot, bond, bracket and cycle arrow |
-| `js/render.js`, `js/export.js` | SVG, PNG, CDXML and the CRP check |
+| `js/render.js`, `js/export.js` | SVG, PNG, CDXML and the default template check |
 | `js/tools.js`, `js/input.js` | What each tool does with taps, drags and pinches |
 | `js/ui.js`, `app.css` | Dock, options strip and sheets |
 | `sw.js` | Offline copy. If you add a file, list it here |

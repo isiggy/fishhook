@@ -1,9 +1,9 @@
 // The document: atoms, bonds, arrows, captions, brackets and cycles, plus the edits made to them.
-import { CRP } from './crp.js';
+import { TEMPLATE } from './template.js';
 import { P, add, sub, mul, dist, mix, unit, polar, angleOf, norm180, angDiff, rad, dot, perp, len } from './geom.js';
 import { implicitH, lonePairs, isMetal, coreElement, valences } from './chem.js';
 
-export const L = CRP.bond;
+export const L = TEMPLATE.bond;
 export const newDoc = (name = 'Untitled') => ({ v: 1, id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, next: 1, atoms: {}, bonds: {}, arrows: {}, texts: {}, brackets: {}, cycles: {} });
 export const clone = o => JSON.parse(JSON.stringify(o));
 const nid = d => String(d.next++);
@@ -49,8 +49,8 @@ export function hCount(d, id, adj) {
   return implicitH(a.t, a.q, order, count(a, 'rad'), extra);
 }
 export function expectedPairs(d, id, adj) {
-  const a = d.atoms[id], el = valences(a.t, 0) ? a.t : coreElement(a.t); if (!el || isMetal(el)) return 0;
-  if (el !== a.t) return { O: 2, S: 2, N: 1, P: 1 }[el] ?? 0;
+  const a = d.atoms[id], el = valences(a.t, 0) ? a.t : coreElement(a.t); if (!el) return a.q < 0 ? 1 : 0; if (isMetal(el)) return 0;   // Nu-, LG-
+  if (el !== a.t) { const n = { O: 2, S: 2, N: 1, P: 1 }[el]; return n == null ? 0 : /^(CN|NC|NO\d|P[OF]\d)$/.test(a.t) ? n : Math.max(0, Math.min(el === 'O' || el === 'S' ? 3 : 2, n - a.q)); }   // HO- has three, NH4+ none; in CN- the charge is not on N
   return Math.min(4, lonePairs(a.t, a.q, orderAt(d, id, adj), hCount(d, id, adj), count(a, 'rad')));
 }
 const RING = new Map();
